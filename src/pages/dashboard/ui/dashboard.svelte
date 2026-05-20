@@ -1,30 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { api } from '../utils/api';
-  import LinkCard from './LinkCard.svelte';
-  import Icon from './Icon.svelte';
-
-  interface SavedLink {
-    slug: string;
-    original_url: string;
-    short_url: string;
-    created_at: string;
-    clicks?: number;
-  }
+  import { api } from '../../../shared/api/api';
+  import { linkStore } from '../../../entities/link/model/store';
+  import { toastService } from '../../../shared/lib/toast';
+  import LinkCard from '../../../entities/link/ui/linkcard.svelte';
+  import Icon from '../../../shared/ui/icon/icon.svelte';
+  import { Effect } from 'effect';
 
   let { 
-    links, 
-    onDelete, 
-    onUpdate, 
-    onCreated, 
-    addToast, 
     switchToHome 
   } = $props<{
-    links: SavedLink[];
-    onDelete: (slug: string) => void;
-    onUpdate: (slug: string, updatedFields: Partial<SavedLink>) => void;
-    onCreated: (link: SavedLink) => void;
-    addToast: (msg: string, type: 'success' | 'error' | 'info') => void;
     switchToHome: () => void;
   }>();
 
@@ -32,89 +17,56 @@
   let searchQuery = $state('');
   let inspectSlug = $state('');
   let inspecting = $state(false);
-  let refreshingAll = $state(false);
 
   // Filter links by search query
   let filteredLinks = $derived(
-    links.filter(link => 
+    linkStore.links.filter(link => 
       link.slug.toLowerCase().includes(searchQuery.toLowerCase()) || 
       link.original_url.toLowerCase().includes(searchQuery.toLowerCase())
     )
   );
 
-  async function syncAllStats() {
-    if (links.length === 0 || refreshingAll) return;
-    refreshingAll = true;
-    try {
-      // Fetch stats in parallel for all saved slugs
-      const promises = links.map(async (link) => {
-        try {
-          const stats = await api.getStats(link.slug);
-          return { slug: link.slug, clicks: stats.clicks };
-        } catch {
-          return null;
-        }
-      });
-      
-      const results = await Promise.all(promises);
-      let updatedCount = 0;
-      
-      results.forEach(result => {
-        if (result) {
-          onUpdate(result.slug, { clicks: result.clicks });
-          updatedCount++;
-        }
-      });
-      
-      addToast(`Refreshed click counts for ${updatedCount} links.`, 'success');
-    } catch {
-      addToast('Failed to refresh some link statistics', 'error');
-    } finally {
-      refreshingAll = false;
-    }
-  }
-
   async function handleInspect(e: Event) {
     e.preventDefault();
     if (!inspectSlug.trim()) {
-      addToast('Please enter a slug to inspect', 'error');
+      toastService.add('Please enter a slug to inspect', 'error');
       return;
     }
 
     const cleanSlug = inspectSlug.trim().replace(/^\//, ''); // strip leading slash if any
     
     // Check if we already have it
-    const existing = links.find(l => l.slug.toLowerCase() === cleanSlug.toLowerCase());
+    const existing = linkStore.links.find(l => l.slug.toLowerCase() === cleanSlug.toLowerCase());
     
     inspecting = true;
     try {
-      const stats = await api.getStats(cleanSlug);
+      const stats = await Effect.runPromise(api.getStats(cleanSlug));
       
       if (existing) {
-        onUpdate(existing.slug, { clicks: stats.clicks, original_url: stats.original_url });
-        addToast(`Link "/${cleanSlug}" synced and updated!`, 'success');
+        linkStore.updateLocal(existing.slug, { clicks: stats.clicks, original_url: stats.original_url });
+        toastService.add(`Link "/${cleanSlug}" synced and updated!`, 'success');
       } else {
         // Import it
-        const importedLink: SavedLink = {
+        const importedLink = {
           slug: stats.slug,
           original_url: stats.original_url,
           short_url: api.getShortUrl(stats.slug),
           created_at: stats.created_at,
           clicks: stats.clicks
         };
-        onCreated(importedLink);
-        addToast(`Imported slug "/${cleanSlug}" into your dashboard history!`, 'success');
+        linkStore.addImported(importedLink);
+        toastService.add(`Imported slug "/${cleanSlug}" into your dashboard history!`, 'success');
       }
       inspectSlug = '';
     } catch (err: any) {
-      addToast(err.error || `Could not find short link with slug "/${cleanSlug}"`, 'error');
+      toastService.add(err.error || `Could not find short link with slug "/${cleanSlug}"`, 'error');
     } finally {
       inspecting = false;
     }
   }
 
   onMount(() => {
-    syncAllStats();
+    linkStore.bulkSyncStats();
   });
 </script>
 
@@ -128,15 +80,15 @@
     </div>
 
     <!-- Toolbar controls -->
-    {#if links.length > 0}
+    {#if linkStore.links.length > 0}
       <button 
         class="btn btn-secondary btn-sm" 
-        onclick={syncAllStats} 
-        disabled={refreshingAll}
+        onclick={() => linkStore.bulkSyncStats()} 
+        disabled={linkStore.syncingAll}
         title="Sync click counts from API"
       >
-        <Icon name="refresh" size={14} class={refreshingAll ? 'spinner' : ''} />
-        {refreshingAll ? 'Syncing...' : 'Sync Click Counters'}
+        <Icon name="refresh" size={14} class={linkStore.syncingAll ? 'spinner' : ''} />
+        {linkStore.syncingAll ? 'Syncing...' : 'Sync Click Counters'}
       </button>
     {/if}
   </div>
@@ -194,7 +146,7 @@
   </div>
 
   <!-- Links List -->
-  {#if links.length === 0}
+  {#if linkStore.links.length === 0}
     <!-- Absolute Empty State -->
     <div class="card" style="padding: 40px 20px;">
       <div class="empty-state">
@@ -227,9 +179,6 @@
       {#each filteredLinks as item (item.slug)}
         <LinkCard 
           link={item} 
-          onDelete={onDelete} 
-          onUpdate={onUpdate} 
-          {addToast} 
         />
       {/each}
     </div>

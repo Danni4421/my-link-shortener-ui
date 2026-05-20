@@ -1,29 +1,18 @@
 <script lang="ts">
-  import { api, type ShortenResponse } from '../utils/api';
-  import Icon from './Icon.svelte';
-
-  interface SavedLink {
-    slug: string;
-    original_url: string;
-    short_url: string;
-    created_at: string;
-    clicks?: number;
-  }
+  import { linkStore } from '../../../entities/link/model/store';
+  import { toastService } from '../../../shared/lib/toast';
+  import Icon from '../../../shared/ui/icon/icon.svelte';
+  import type { ShortenResponse } from '../../../shared/api/api';
 
   let { 
-    addToast, 
-    onCreated, 
     switchToDashboard 
   } = $props<{
-    addToast: (msg: string, type: 'success' | 'error' | 'info') => void;
-    onCreated: (link: SavedLink) => void;
     switchToDashboard: () => void;
   }>();
 
   // Local state variables
   let destinationUrl = $state('');
   let customSlug = $state('');
-  let loading = $state(false);
   let result = $state<ShortenResponse | null>(null);
   let showCustomOption = $state(false);
   let copied = $state(false);
@@ -53,36 +42,23 @@
   async function handleShorten(e: Event) {
     e.preventDefault();
     if (!destinationUrl) {
-      addToast('Please enter a destination URL', 'error');
+      toastService.add('Please enter a destination URL', 'error');
       return;
     }
     if (urlError) {
-      addToast(urlError, 'error');
+      toastService.add(urlError, 'error');
       return;
     }
     if (customSlug && slugError) {
-      addToast(slugError, 'error');
+      toastService.add(slugError, 'error');
       return;
     }
 
-    loading = true;
     try {
-      const data = await api.shorten(destinationUrl, customSlug);
-      result = data;
-      addToast('Link shortened successfully!', 'success');
-      
-      // Save link to parent and local storage history
-      onCreated({
-        slug: data.slug,
-        original_url: data.original_url,
-        short_url: data.short_url,
-        created_at: data.created_at,
-        clicks: 0
-      });
-    } catch (err: any) {
-      addToast(err.error || 'Failed to shorten URL', 'error');
-    } finally {
-      loading = false;
+      const res = await linkStore.shortenLink(destinationUrl, customSlug);
+      result = res;
+    } catch (err) {
+      // Error handled by store
     }
   }
 
@@ -91,10 +67,10 @@
     try {
       await navigator.clipboard.writeText(result.short_url);
       copied = true;
-      addToast('Short URL copied!', 'success');
+      toastService.add('Short URL copied!', 'success');
       setTimeout(() => { copied = false; }, 2000);
     } catch (err) {
-      addToast('Failed to copy short URL', 'error');
+      toastService.add('Failed to copy short URL', 'error');
     }
   }
 
@@ -132,7 +108,7 @@
               class="input-field has-icon"
               bind:value={destinationUrl}
               placeholder="Paste your long URL here (e.g. https://google.com)"
-              disabled={loading}
+              disabled={linkStore.loading}
               autocomplete="off"
             />
           </div>
@@ -169,7 +145,7 @@
                   class="input-field"
                   bind:value={customSlug}
                   placeholder="custom-slug"
-                  disabled={loading}
+                  disabled={linkStore.loading}
                   autocomplete="off"
                 />
               </div>
@@ -188,10 +164,10 @@
         <button 
           type="submit" 
           class="btn" 
-          disabled={loading || !!urlError || (showCustomOption && !!slugError)}
+          disabled={linkStore.loading || !!urlError || (showCustomOption && !!slugError)}
           style="margin-top: 8px; width: 100%;"
         >
-          {#if loading}
+          {#if linkStore.loading}
             <Icon name="refresh" size={18} class="spinner" /> Shortening...
           {:else}
             Shorten Link / Intip!

@@ -1,25 +1,12 @@
 <script lang="ts">
-  import { api } from '../utils/api';
-  import Icon from './Icon.svelte';
-
-  interface SavedLink {
-    slug: string;
-    original_url: string;
-    short_url: string;
-    created_at: string;
-    clicks?: number;
-  }
+  import { linkStore, type SavedLink } from '../model/store';
+  import { toastService } from '../../../shared/lib/toast';
+  import Icon from '../../../shared/ui/icon/icon.svelte';
 
   let { 
-    link, 
-    onDelete, 
-    onUpdate, 
-    addToast 
+    link 
   } = $props<{
     link: SavedLink;
-    onDelete: (slug: string) => void;
-    onUpdate: (slug: string, updatedFields: Partial<SavedLink>) => void;
-    addToast: (msg: string, type: 'success' | 'error' | 'info') => void;
   }>();
 
   // Local component states
@@ -39,10 +26,10 @@
     try {
       await navigator.clipboard.writeText(link.short_url);
       copied = true;
-      addToast('Copied to clipboard!', 'success');
+      toastService.add('Copied to clipboard!', 'success');
       setTimeout(() => { copied = false; }, 2000);
     } catch (err) {
-      addToast('Failed to copy to clipboard', 'error');
+      toastService.add('Failed to copy to clipboard', 'error');
     }
   }
 
@@ -50,11 +37,7 @@
     if (refreshing) return;
     refreshing = true;
     try {
-      const stats = await api.getStats(link.slug);
-      onUpdate(link.slug, { clicks: stats.clicks });
-      addToast(`Clicks updated for /${link.slug}`, 'info');
-    } catch (err: any) {
-      addToast(err.error || 'Failed to sync statistics', 'error');
+      await linkStore.refreshSingleStats(link.slug);
     } finally {
       refreshing = false;
     }
@@ -67,7 +50,7 @@
     try {
       new URL(editUrl);
     } catch {
-      addToast('Please enter a valid absolute URL (e.g. https://google.com)', 'error');
+      toastService.add('Please enter a valid absolute URL (e.g. https://google.com)', 'error');
       return;
     }
 
@@ -78,12 +61,8 @@
 
     loading = true;
     try {
-      const result = await api.updateDestination(link.slug, editUrl);
-      onUpdate(link.slug, { original_url: result.original_url });
-      addToast('Destination URL updated successfully!', 'success');
+      await linkStore.updateDestination(link.slug, editUrl);
       isEditing = false;
-    } catch (err: any) {
-      addToast(err.error || 'Failed to update URL destination', 'error');
     } finally {
       loading = false;
     }
@@ -93,16 +72,11 @@
     if (loading) return;
     loading = true;
     try {
-      await api.deleteSlug(link.slug);
-      onDelete(link.slug);
-      addToast('Short link deleted successfully', 'success');
+      await linkStore.deleteSlug(link.slug);
     } catch (err: any) {
-      // If backend says 404, we still delete it locally as it's dead
       if (err.error === 'Short URL not found') {
-        onDelete(link.slug);
-        addToast('Link not found on server, removed locally', 'info');
-      } else {
-        addToast(err.error || 'Failed to delete short link', 'error');
+        linkStore.deleteLocal(link.slug);
+        toastService.add('Link not found on server, removed locally', 'info');
       }
     } finally {
       loading = false;
