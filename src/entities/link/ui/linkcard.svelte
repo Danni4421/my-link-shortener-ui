@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { linkStore, type SavedLink } from '../model/store';
-  import { toastService } from '../../../shared/lib/toast';
+  import { linkStore, type SavedLink } from '../model/store.svelte';
+  import { toastService } from '../../../shared/lib/toast.svelte';
   import Icon from '../../../shared/ui/icon/icon.svelte';
 
   let { 

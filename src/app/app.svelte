@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { linkStore } from '../entities/link/model/store';
-  import { toastService } from '../shared/lib/toast';
+  import { linkStore } from '../entities/link/model/store.svelte';
+  import { toastService } from '../shared/lib/toast.svelte';
   import Navbar from '../widgets/navbar/ui/navbar.svelte';
   import Footer from '../widgets/footer/ui/footer.svelte';
   import Home from '../pages/home/ui/home.svelte';

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { linkStore } from '../../../entities/link/model/store';
-  import { toastService } from '../../../shared/lib/toast';
+  import { linkStore } from '../../../entities/link/model/store.svelte';
+  import { toastService } from '../../../shared/lib/toast.svelte';
   import Icon from '../../../shared/ui/icon/icon.svelte';
   import type { ShortenResponse } from '../../../shared/api/api';
 

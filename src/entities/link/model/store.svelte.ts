@@ -1,5 +1,5 @@
 import { api } from "../../../shared/api/api";
-import { toastService } from "../../../shared/lib/toast";
+import { toastService } from "../../../shared/lib/toast.svelte";
 import { Effect } from "effect";
 
 export interface SavedLink {

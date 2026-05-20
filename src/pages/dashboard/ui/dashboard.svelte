@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from '../../../shared/api/api';
-  import { linkStore } from '../../../entities/link/model/store';
-  import { toastService } from '../../../shared/lib/toast';
+  import { linkStore } from '../../../entities/link/model/store.svelte';
+  import { toastService } from '../../../shared/lib/toast.svelte';
   import LinkCard from '../../../entities/link/ui/linkcard.svelte';
   import Icon from '../../../shared/ui/icon/icon.svelte';
   import { Effect } from 'effect';

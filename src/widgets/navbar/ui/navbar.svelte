@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { linkStore } from '../../../entities/link/model/store';
+  import { linkStore } from '../../../entities/link/model/store.svelte';
   import Icon from '../../../shared/ui/icon/icon.svelte';
 
   let { activeTab = $bindable() } = $props<{
